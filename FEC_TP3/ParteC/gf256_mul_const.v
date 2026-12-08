@@ -1,9 +1,9 @@
-module gf256_mul_const (
+module gf256_mul_const #(
    parameter [7:0] C=8'h02
-)(   input wire [7:0] i_a,
-   output reg [7:0] o_p
-);   always @(*) begin
-       case(i_a)
+) (
+   input wire [7:0] i_a,
+   output wire [7:0] o_p
+);
            assign o_p[0] = i_a[7];
            assign o_p[1] = i_a[0];
            assign o_p[2] = i_a[1] ^ i_a[7];
