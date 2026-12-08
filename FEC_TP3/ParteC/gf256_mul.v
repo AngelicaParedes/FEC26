@@ -1,7 +1,8 @@
 module gf256_mul(
    input wire[7:0] i_a,i_b,
    output reg [7:0] o_p
-);   always @(*) begin
+);
+   always @(*) begin
        case({i_a,i_b})
            16'h0000: o_p = 8'h00;
            16'h0001: o_p = 8'h00;
