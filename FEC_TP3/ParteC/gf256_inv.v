@@ -1,7 +1,8 @@
 module gf256_inv(
    input wire [7:0] i_a,
    output reg [7:0] o_inv
-);   always @(*) begin
+);
+   always @(*) begin
        case(i_a)
            8'h00: o_inv = 8'h00;
            8'h01: o_inv = 8'h01;
