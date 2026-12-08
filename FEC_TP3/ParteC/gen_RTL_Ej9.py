@@ -15,29 +15,25 @@ def guardar_archivo(nombre_archivo, lineas):
 
 
 
-def generar_mul_const(gf,c=0x02):
+def generar_mul_const(gf):
 
+    c=0x02
     matriz=gf.matriz_mul_cte(c)
 
     lineas=[
-        "module gf256_mul_const (",
+        "module gf256_mul_const #(",
         "   parameter [7:0] C=8'h02",
-        ")""("
+        ") (",
         "   input wire [7:0] i_a,",
-        "   output reg [7:0] o_p",
-        ");"
-        "   always @(*) begin",
-        "       case(i_a)"
+        "   output wire [7:0] o_p",
+        ");",
     ]
-
+    
     for i in range(gf.m):
-
         terminos = [f"i_a[{j}]" for j in range(gf.m) if matriz[i][j] == 1]
-
-        expr = " ^ ".join(terminos) if terminos else "1'b0"
-
-        lineas.append(f"           assign o_p[{i}] = {expr};")
-
+        expresion= " ^ ".join(terminos) if terminos else "1'b0"
+        lineas.append(f"           assign o_p[{i}] = {expresion};")
+       
     lineas.append("endmodule")
 
     guardar_archivo("gf256_mul_const.v", lineas)
@@ -47,9 +43,9 @@ def generar_mul(gf):
 
     lineas=[
         "module gf256_mul(",
-        "   input wire[7:0] i_a,i_b,",
-        "   output reg [7:0] o_p",
-        ");"
+        "   input wire[7:0] i_a,i_b,"
+        "   output wire [7:0] o_p",
+        ");",
         "   always @(*) begin",
         "       case({i_a,i_b})"
     ]
@@ -69,13 +65,12 @@ def generar_mul(gf):
     guardar_archivo("gf256_mul.v", lineas)
 
 
-
 def generar_inv(gf):
     lineas=[
         "module gf256_inv(",
-        "   input wire [7:0] i_a,",
-        "   output reg [7:0] o_inv",
-        ");"
+        "   input wire [7:0] i_a,"
+        "   output wire [7:0] o_inv",
+        ");",
         "   always @(*) begin",
         "       case(i_a)"
     ]
