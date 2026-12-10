@@ -1,6 +1,7 @@
 import os, sys
 sys.path.insert(0, r"C:\Users\angie\GitHub\FEC26\FEC_TP3\ParteB")
 from GF import GF
+from ReedSolomon import *
 
 carpeta= os.path.dirname(os.path.abspath(__file__))
 
@@ -93,15 +94,58 @@ def generar_inv(gf):
     guardar_archivo("gf256_inv.v", lineas)
 
 
+# ========== Ejercicio 10 ==============
+def generar_rs_encoder(rs):
+
+    M=rs.matriz_paridad()       #Matriz: 224 filas x 128 columnas. 
+
+    lineas=[
+        "module rs_encoder (",
+        "   input wire         i_clk, i_rst,",
+        "   input wire [223:0] i_msg,",
+        "   output reg [351:0] o_cw         // Código de palabra de salida (mensaje + paridad)",
+        ");",
+        "   reg [223:0] msg_d;      // Registro interno para almacenar el mensaje de entrada",
+        "   wire [127:0] parity;",
+    ]
+    
+    for j in range(128):
+        mascara=0
+        for b in range (224):
+            if M[b][j]==1:
+                mascara |= (1<<b)
+        lineas.append(f"           assign parity[{j}] = ^(msg_d & 224'h{mascara:056X});")
+       
+    lineas.extend([
+        "   always @(posedge i_clk) begin",
+        "       if (i_rst) begin",
+        "           msg_d <= 224'h0;",
+        "           o_cw  <= 352'h0;",
+        "       end else begin",
+        "           msg_d <= i_msg;",
+        "           o_cw  <= {msg_d, parity};",
+        "       end",
+        "   end",
+        "endmodule"
+    ])
+
+    guardar_archivo("rs_encoder.v", lineas)
+
+
+
 def main():
     pol_pri_gf8_bin="00011101"
     primitivo_gf8=int(pol_pri_gf8_bin,2)
     
     gf8=GF(m=8,p_x=primitivo_gf8)
 
-    generar_inv(gf8)
-    generar_mul(gf8)
-    generar_mul_const(gf8)
+    rs=ReedSolomon(gf8,44,28,0,2)
+    
+    #generar_inv(gf8)
+    #generar_mul(gf8)
+    #generar_mul_const(gf8)
+
+    generar_rs_encoder(rs)
   
 
 
