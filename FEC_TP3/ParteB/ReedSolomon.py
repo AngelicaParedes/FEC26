@@ -65,10 +65,6 @@ class ReedSolomon:
         #Polinomio Generador
         poly_g = GFPoly(self.gf, self.generador())  
 
-        print("Polinomio generador:", poly_g.coeffs)
-        print("Grado del generador:", poly_g.grado)
-        print("Polinomio x_msg:", x_msg.coeffs)
-
         #La paridad es el resto de la división del polinomio desplazado del mensaje por el polinomio generador
         _,resto = x_msg.divmod(poly_g) 
 
