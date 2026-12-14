@@ -1,5 +1,8 @@
 import os, sys
-sys.path.insert(0, r"C:\Users\angie\GitHub\FEC26\FEC_TP3\ParteB")
+parte_b = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "ParteB"))
+if not os.path.isdir(parte_b):
+    parte_b = r"C:\Users\angie\GitHub\FEC26\FEC_TP3\ParteB"
+sys.path.insert(0, parte_b)
 from GF import GF
 from ReedSolomon import *
 
@@ -17,26 +20,37 @@ def guardar_archivo(nombre_archivo, lineas):
 
 
 def generar_mul_const(gf):
-
-    c=0x02
-    matriz=gf.matriz_mul_cte(c)
-
-    lineas=[
+    lineas = [
         "module gf256_mul_const #(",
-        "   parameter [7:0] C=8'h02",
+        "   parameter [7:0] C = 8'h02",
         ") (",
-        "   input wire [7:0] i_a,",
+        "   input  wire [7:0] i_a,",
         "   output wire [7:0] o_p",
         ");",
     ]
-    
-    for i in range(gf.m):
-        terminos = [f"i_a[{j}]" for j in range(gf.m) if matriz[i][j] == 1]
-        expresion= " ^ ".join(terminos) if terminos else "1'b0"
-        lineas.append(f"           assign o_p[{i}] = {expresion};")
-       
-    lineas.append("endmodule")
-
+    lineas += [
+        "   generate",
+        "       case (C)",
+    ]
+    for c in range(gf.order):
+        matriz = gf.matriz_mul_cte(c)
+        bits = []
+        for i in range(gf.m - 1, -1, -1):                      # bit 7 primero
+            terminos = [f"i_a[{j}]" for j in range(gf.m) if matriz[i][j] == 1]
+            bits.append(" ^ ".join(terminos) if terminos else "1'b0")
+        lineas.extend([
+            f"           8'h{c:02X}: begin : g_c_{c:02X}",
+            "               assign o_p = {" + ", ".join(bits) + "};",
+            "           end",
+        ])
+    lineas += [
+        "           default: begin : g_c_default",
+        "               assign o_p = 8'h00;",
+        "           end",
+        "       endcase",
+        "   endgenerate",
+        "endmodule",
+    ]
     guardar_archivo("gf256_mul_const.v", lineas)
 
 
@@ -132,7 +146,6 @@ def generar_rs_encoder(rs):
     guardar_archivo("rs_encoder.v", lineas)
 
 
-
 def main():
     pol_pri_gf8_bin="00011101"
     primitivo_gf8=int(pol_pri_gf8_bin,2)
@@ -143,9 +156,14 @@ def main():
     
     #generar_inv(gf8)
     #generar_mul(gf8)
-    #generar_mul_const(gf8)
+    generar_mul_const(gf8)
 
-    generar_rs_encoder(rs)
+    #generar_rs_encoder(rs)
+    # syndrome_calc.v usa gf256_mul_const y se mantiene como RTL independiente.
+
+
+
+
   
 
 
