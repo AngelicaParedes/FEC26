@@ -22,9 +22,10 @@ module rs_decoder_tb;
     reg [7:0] case_id;
 
     integer vector_index;
+    integer error_index;
     integer cycles;
 
-    rs_decoder dut (
+    rs_decoder deco_inst (
         .i_clk(i_clk),
         .i_rst(i_rst),
         .i_valid(i_valid),
@@ -81,6 +82,14 @@ module rs_decoder_tb;
                 if (o_err !== expected_err)
                     $fatal(1, "Vector %0d (caso %0d): err esperado %h, recibido %h",
                            vector_index, case_id, expected_err, o_err);
+            end
+            $display("");
+            $display("  o_valid=%b corregido=%b no_corregible=%b", o_valid, o_corrected, o_uncorrectable);
+            if (!o_uncorrectable) begin
+                $display("  mensaje=%056h", o_msg);
+                for (error_index = 0; error_index < 44; error_index = error_index + 1)
+                    if (o_err[8*error_index +: 8] != 0)
+                        $display("  posicion=%0d magnitud=0x%02h", error_index, o_err[8*error_index +: 8]);
             end
             $display("Vector %0d/30 (caso %0d) OK", vector_index + 1, case_id);
         end
