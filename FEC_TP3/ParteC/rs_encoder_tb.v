@@ -48,13 +48,13 @@ module rs_encoder_tb;
             $display("OK: Palabra correcta generada.\n");
             $display("Mensaje: o_cw[351:128]= %h", cw[351:128]);
             $display("Paridad: o_cw[127:0]= %h\n", cw[127:0]);
-        end else $display("ERROR: palabra esperada: %h\n", cw_sp);
+        end else $fatal("ERROR: palabra esperada: %h\n", cw_sp);
 
         //Ciclo 3:
         @(posedge clk); #1;
         $display("Ciclo 3: o_cw= %h", cw);
         if (cw === cw_nulo) $display("OK: Palabra correcta generada.\n");
-        else $display("ERROR: palabra esperada: %h\n", cw_sp);
+        else $fatal("ERROR: palabra esperada: %h\n", cw_sp);
 
         $finish;
     end
