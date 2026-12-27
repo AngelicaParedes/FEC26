@@ -133,6 +133,7 @@ module rs_encoder (
            assign parity[125] = ^(msg_d & 224'hC571752D41C1F58EA0ADD27A3A39BD68C9B6D88C6316A3D495BB5167);
            assign parity[126] = ^(msg_d & 224'h8AE2EB5A8283EA1C415BA4F474737BD1926DB019C72C46A82A77A2CE);
            assign parity[127] = ^(msg_d & 224'h15C4D7B40406D53882B648E8E9E7F6A324DA61338F588C5054EE449C);
+  
    always @(posedge i_clk) begin
        if (i_rst) begin
            msg_d <= 224'h0;
