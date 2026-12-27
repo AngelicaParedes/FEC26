@@ -6,7 +6,7 @@ module syndrome_calc_tb;
     reg  [479:0] vectors [0:VECTOR_COUNT-1];
     integer vector_index;
 
-    syndrome_calc syndrome_inst (
+    syndrome_calc u_syndrome (
         .i_rx(rx),
         .o_syn(sind)
     );
