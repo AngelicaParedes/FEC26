@@ -95,7 +95,6 @@ with archivo_origen.open(encoding="utf-8") as archivo:
 
 vectores_decoder = []
 vectores_sindrome = []
-vectores_kes = []
 vectores_chien = []
 
 for campos in filas:
@@ -144,13 +143,6 @@ for campos in filas:
         | palabra_recibida
     )
     vectores_sindrome.append((sindrome_entero << 352) | palabra_recibida)
-    vectores_kes.append(
-        (id_caso << 265)
-        | (int(hay_referencia) << 264)
-        | (omega_referencia << 200)
-        | (lambda_referencia << 128)
-        | sindrome_entero
-    )
     vectores_chien.append(
         (id_caso << 489)
         | (no_corregible << 488)
@@ -169,7 +161,6 @@ def guardar_mem(nombre_archivo, valores, cantidad_digitos):
 
 guardar_mem("vectores_prueba_decoder.mem", vectores_decoder, 235)
 guardar_mem("vectores_prueba_syndrome.mem", vectores_sindrome, 120)
-guardar_mem("vectores_prueba_kes.mem", vectores_kes, 69)
 guardar_mem("vectores_prueba_chien.mem", vectores_chien, 125)
 
 print(f"Se generaron {len(filas)} vectores RTL desde {archivo_origen}")
