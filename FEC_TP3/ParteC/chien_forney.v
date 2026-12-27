@@ -1,6 +1,4 @@
-// Parallel Chien search and Forney error evaluation for the riBM outputs.
-// i_omega carries Omega_h, the high part of lambda(z)S(z), as required by
-// the riBM form of Forney's formula for a first root alpha^0.
+// Busqueda de Chien y calculo de Forney para las salidas riBM.
 module chien_forney (
     input  wire [71:0]  i_lambda,
     input  wire [63:0]  i_omega,
@@ -10,144 +8,145 @@ module chien_forney (
     localparam integer T = 8;
     localparam integer N = 44;
 
-    integer byte_index;
-    integer coeff_index;
-    integer lambda_degree;
-    integer roots_found;
-
-    reg [7:0] z;
-    reg [7:0] lambda_value;
-    reg [7:0] omega_h_value;
-    reg [7:0] z_power;
-    reg [7:0] z_to_2t;
-    reg [7:0] denominator;
-    reg [7:0] error_value;
-
-    function [7:0] gf256_product;
-        input [7:0] a;
-        input [7:0] b;
-        reg [7:0] x;
-        reg [7:0] y;
-        reg [7:0] p;
-        integer n;
+    // Se usa al elaborar el circuito para obtener constantes alpha^e.
+    function [7:0] gf256_alfa_pot;
+        input integer exponente;
+        integer e, n;
+        reg [7:0] valor;
         begin
-            x = a;
-            y = b;
-            p = 8'h00;
-            for (n = 0; n < 8; n = n + 1) begin
-                if (y[0])
-                    p = p ^ x;
-                if (x[7])
-                    x = {x[6:0], 1'b0} ^ 8'h1D;
-                else
-                    x = {x[6:0], 1'b0};
-                y = y >> 1;
-            end
-            gf256_product = p;
+            e = exponente % 255;
+            if (e < 0) e = e + 255;
+            valor = 8'h01;      // empieza en alfa^0=1
+            for (n = 0; n < e; n = n + 1)
+                valor = valor[7] ? ({valor[6:0], 1'b0} ^ 8'h1D)
+                                 : {valor[6:0], 1'b0};
+            gf256_alfa_pot = valor;
         end
     endfunction
 
-    function [7:0] gf256_inverse;
-        input [7:0] a;
-        reg [7:0] base;
-        reg [7:0] result;
-        reg [7:0] exponent;
-        integer n;
-        begin
-            if (a == 8'h00) begin
-                gf256_inverse = 8'h00;
-            end else begin
-                base = a;
-                result = 8'h01;
-                exponent = 8'd254;
-                for (n = 0; n < 8; n = n + 1) begin
-                    if (exponent[0])
-                        result = gf256_product(result, base);
-                    base = gf256_product(base, base);
-                    exponent = exponent >> 1;
-                end
-                gf256_inverse = result;
-            end
-        end
-    endfunction
+    wire [7:0] lambda_eval [0:N-1];
+    wire [7:0] denominador [0:N-1];
+    wire [7:0] numerador [0:N-1];
+    wire [5:0] rango [0:N];
+    wire raiz [0:N-1];
+    wire [7:0] magnitud_carril [0:T-1];
 
-    function [7:0] gf256_alpha_power;
-        input integer exponent;
-        reg [7:0] value;
-        integer e;
-        integer n;
-        begin
-            e = exponent % 255;
-            if (e < 0)
-                e = e + 255;
-            value = 8'h01;
-            for (n = 0; n < e; n = n + 1) begin
-                if (value[7])
-                    value = {value[6:0], 1'b0} ^ 8'h1D;
-                else
-                    value = {value[6:0], 1'b0};
-            end
-            gf256_alpha_power = value;
-        end
-    endfunction
+    assign rango[0] = 6'd0;
 
+    genvar posicion, etapa, impar;
+    
+    generate
+        for (posicion = 0; posicion < N; posicion = posicion + 1) begin : g_posicion
+            localparam [7:0] Z = gf256_alfa_pot(-posicion);
+            localparam [7:0] Z2 = gf256_alfa_pot(-2*posicion);
+            localparam [7:0] Z16 = gf256_alfa_pot(-2*T*posicion);
+
+            wire [7:0] cadena_lambda [0:T];
+            wire [7:0] cadena_omega [0:T-1];
+            wire [7:0] cadena_impar [0:T/2-1];
+            wire [7:0] producto_lambda [0:T-1];
+            wire [7:0] producto_omega [0:T-2];
+            wire [7:0] producto_impar [0:T/2-2];
+
+            // Horner para Lambda(z).
+            assign cadena_lambda[0] = i_lambda[8*T +: 8];
+
+            for (etapa = 0; etapa < T; etapa = etapa + 1) begin : g_lambda
+                gf256_mul_const #(.C(Z)) mult (
+                    .i_a(cadena_lambda[etapa]), .o_p(producto_lambda[etapa])
+                );
+                assign cadena_lambda[etapa+1] = producto_lambda[etapa]
+                    ^ i_lambda[8*(T-1-etapa) +: 8];
+            end
+
+            assign lambda_eval[posicion] = cadena_lambda[T];
+
+            // Horner para Omega_h(z).
+            assign cadena_omega[0] = i_omega[8*(T-1) +: 8];
+
+            for (etapa = 0; etapa < T-1; etapa = etapa + 1) begin : g_omega
+                gf256_mul_const #(.C(Z)) mult (
+                    .i_a(cadena_omega[etapa]), .o_p(producto_omega[etapa])
+                );
+                assign cadena_omega[etapa+1] = producto_omega[etapa]
+                    ^ i_omega[8*(T-2-etapa) +: 8];
+            end
+
+            // z*Lambda'(z) = z*(lambda_1 + lambda_3*z^2 + ...).
+            assign cadena_impar[0] = i_lambda[8*(T-1) +: 8];
+
+            for (impar = 0; impar < T/2-1; impar = impar + 1) begin : g_impar
+                gf256_mul_const #(.C(Z2)) mult (
+                    .i_a(cadena_impar[impar]), .o_p(producto_impar[impar])
+                );
+                assign cadena_impar[impar+1] = producto_impar[impar]
+                    ^ i_lambda[8*(T-3-2*impar) +: 8];
+            end
+            gf256_mul_const #(.C(Z)) mult_derivada (
+                .i_a(cadena_impar[T/2-1]), .o_p(denominador[posicion])
+            );
+
+            // Ecuacion (12), primera raiz alpha^0.
+            gf256_mul_const #(.C(Z16)) mult_numerador (
+                .i_a(cadena_omega[T-1]), .o_p(numerador[posicion])
+            );
+
+            assign raiz[posicion] = (lambda_eval[posicion] == 0);
+            assign rango[posicion+1] = rango[posicion] + raiz[posicion];
+        end
+
+        // Cada raiz ocupa un carril. Hay hasta T errores corregibles.
+        for (genvar carril = 0; carril < T; carril = carril + 1) begin : g_carril
+
+            wire [7:0] seleccion_num [0:N];
+            wire [7:0] seleccion_den [0:N];
+            wire [7:0] inverso_denominador;
+
+            assign seleccion_num[0] = 8'h00;
+            assign seleccion_den[0] = 8'h00;
+
+            for (genvar j = 0; j < N; j = j + 1) begin : g_seleccion
+                wire elegir = raiz[j] && (rango[j] == carril);
+                assign seleccion_num[j+1] = elegir ? numerador[j] : seleccion_num[j];
+                assign seleccion_den[j+1] = elegir ? denominador[j] : seleccion_den[j];
+            end
+            gf256_inv inversor (
+                .i_a(seleccion_den[N]), .o_inv(inverso_denominador)
+            );
+            gf256_mul mult_forney (
+                .i_a(seleccion_num[N]), .i_b(inverso_denominador),
+                .o_p(magnitud_carril[carril])
+            );
+        end
+    endgenerate
+
+    integer indice_simbolo, indice_coeficiente;
+    integer grado_lambda, raices_encontradas;
     always @* begin
         o_err = 352'h0;
         o_fail = 1'b0;
-        roots_found = 0;
-        lambda_degree = 0;
+        grado_lambda = 0;
+        raices_encontradas = 0;
 
-        if (i_lambda[7:0] == 8'h00)
-            o_fail = 1'b1;
-        for (coeff_index = 1; coeff_index <= T; coeff_index = coeff_index + 1)
-            if (i_lambda[coeff_index*8 +: 8] != 8'h00)
-                lambda_degree = coeff_index;
+        if (i_lambda[7:0] == 8'h00) o_fail = 1'b1;
 
-        // Byte chunk j contains r_j (the low chunk is r_0), matching i_rx.
-        // The corresponding Chien point is z = alpha^(-j).
-        for (byte_index = 0; byte_index < N; byte_index = byte_index + 1) begin
-            z = gf256_alpha_power(255 - byte_index);
+        for (indice_coeficiente = 1; indice_coeficiente <= T; indice_coeficiente = indice_coeficiente + 1)
+            if (i_lambda[8*indice_coeficiente +: 8] != 0)
+                grado_lambda = indice_coeficiente;
 
-            lambda_value = 8'h00;
-            for (coeff_index = T; coeff_index >= 0; coeff_index = coeff_index - 1)
-                lambda_value = gf256_product(lambda_value, z) ^
-                               i_lambda[coeff_index*8 +: 8];
-
-            omega_h_value = 8'h00;
-            for (coeff_index = T-1; coeff_index >= 0; coeff_index = coeff_index - 1)
-                omega_h_value = gf256_product(omega_h_value, z) ^
-                                i_omega[coeff_index*8 +: 8];
-
-            // z*Lambda'(z) consists exactly of Lambda's odd-degree terms.
-            denominator = 8'h00;
-            z_power = z;
-            for (coeff_index = 1; coeff_index <= T; coeff_index = coeff_index + 1) begin
-                if ((coeff_index % 2) == 1)
-                    denominator = denominator ^
-                                  gf256_product(i_lambda[coeff_index*8 +: 8], z_power);
-                z_power = gf256_product(z_power, z);
-            end
-
-            // For m0=0, equation (12) gives z^(2t)*Omega_h(z)/(z*Lambda'(z)).
-            z_to_2t = 8'h01;
-            for (coeff_index = 0; coeff_index < 2*T; coeff_index = coeff_index + 1)
-                z_to_2t = gf256_product(z_to_2t, z);
-
-            if (lambda_value == 8'h00) begin
-                roots_found = roots_found + 1;
-                if (denominator == 8'h00) begin
+        for (indice_simbolo = 0; indice_simbolo < N; indice_simbolo = indice_simbolo + 1) begin
+           
+            if (lambda_eval[indice_simbolo] == 0) begin
+                raices_encontradas = raices_encontradas + 1;
+                if (denominador[indice_simbolo] == 0)
                     o_fail = 1'b1;
-                end else begin
-                    error_value = gf256_product(
-                        gf256_product(z_to_2t, omega_h_value),
-                        gf256_inverse(denominator)
-                    );
-                    o_err[byte_index*8 +: 8] = error_value;
-                end
+                else if (rango[indice_simbolo] < T)
+                    o_err[8*indice_simbolo +: 8] = magnitud_carril[rango[indice_simbolo]];
+                else
+                    o_fail = 1'b1;
             end
         end
 
-        if (roots_found != lambda_degree)
-            o_fail = 1'b1;
+        if (raices_encontradas != grado_lambda) o_fail = 1'b1;
     end
 endmodule
