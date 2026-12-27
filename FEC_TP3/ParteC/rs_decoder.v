@@ -19,7 +19,7 @@ module rs_decoder (
 
     reg [351:0] rx_hold;
 
-    syndrome_calc u_syndrome_calc (
+    syndrome_calc u_syndrome_calc(
         .i_rx(i_rx),
         .o_syn(syndrome)
     );
@@ -43,7 +43,7 @@ module rs_decoder (
 
     assign corrected_word = rx_hold ^ error_pattern;
 
-    // Hold the received word until the 16-cycle KES result is ready.
+    // Conservar la palabra recibida hasta que el KES entregue el resultado tras 16 ciclos.
     always @(posedge i_clk) begin
         if (i_rst) begin
             rx_hold         <= 352'h0;
@@ -62,7 +62,7 @@ module rs_decoder (
                 o_valid <= 1'b1;
                 o_uncorrectable <= chien_fail;
                 if (chien_fail) begin
-                    // The TP marks message/error outputs invalid on this flag.
+                    // Con esta bandera, la consigna considera invalidas las salidas de mensaje y error.
                     o_msg       <= 224'h0;
                     o_err       <= 352'h0;
                     o_corrected <= 1'b0;
